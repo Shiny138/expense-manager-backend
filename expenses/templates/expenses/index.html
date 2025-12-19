@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Splitwise Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f0f2f5; height: 100vh; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        /* Sidebar Styling */
+        .sidebar { background-color: #fff; height: 100vh; border-right: 1px solid #e1e4e8; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 20px; border-bottom: 1px solid #f0f0f0; }
+        .sidebar-content { flex: 1; overflow-y: auto; padding: 10px; }
+        .group-item { border-radius: 8px; margin-bottom: 5px; cursor: pointer; transition: all 0.2s; border: 1px solid transparent; }
+        .group-item:hover { background-color: #f8f9fa; }
+        .group-item.active { background-color: #e7f1ff; border-color: #cce5ff; color: #0d6efd; }
+        .user-chip { font-size: 0.85rem; background: #e9ecef; padding: 2px 8px; border-radius: 12px; margin: 2px; display: inline-block; }
+
+        /* Main Content Styling */
+        .main-content { height: 100vh; display: flex; flex-direction: column; background: #fff; }
+        .top-bar { padding: 15px 25px; border-bottom: 1px solid #e1e4e8; background: #fff; display: flex; justify-content: space-between; align-items: center; }
+        .content-area { flex: 1; overflow-y: auto; padding: 25px; background: #f8f9fa; }
+
+        /* Cards */
+        .balance-card { border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.05); transition: transform 0.2s; }
+        .balance-card:hover { transform: translateY(-2px); }
+        .history-item { border-left: 4px solid transparent; background: #fff; margin-bottom: 8px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+
+        /* Helpers */
+        .text-xs { font-size: 0.75rem; }
+        .delete-btn { opacity: 0; transition: opacity 0.2s; }
+        .group-item:hover .delete-btn { opacity: 1; }
+        .empty-state { text-align: center; margin-top: 100px; color: #6c757d; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid p-0">
+    <div class="row g-0">
+
+        <div class="col-md-3 col-lg-2 sidebar">
+            <div class="sidebar-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold text-primary"><i class="fa-solid fa-wallet me-2"></i>SplitPro</h5>
+                <button class="btn btn-sm btn-light" onclick="loadData()"><i class="fa-solid fa-rotate"></i></button>
+            </div>
+
+            <div class="sidebar-content">
+                <small class="text-uppercase text-muted fw-bold ms-2 text-xs">Groups</small>
+                <div id="groupsList" class="mt-2">
+                    </div>
+
+                <button class="btn btn-outline-primary w-100 mt-3 btn-sm" data-bs-toggle="modal" data-bs-target="#createGroupModal">
+                    <i class="fa-solid fa-plus me-1"></i> New Group
+                </button>
+
+                <hr class="my-3">
+
+                <small class="text-uppercase text-muted fw-bold ms-2 text-xs">Users</small>
+                <div id="usersList" class="mt-2" style="max-height: 200px; overflow-y: auto;">
+                    </div>
+                <button class="btn btn-outline-secondary w-100 mt-2 btn-sm" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                    <i class="fa-solid fa-user-plus me-1"></i> Add User
+                </button>
+            </div>
+        </div>
+
+        <div class="col-md-9 col-lg-10 main-content">
+
+            <div id="emptyState" class="empty-state">
+                <i class="fa-solid fa-receipt fa-4x mb-3 text-muted"></i>
+                <h3>Select a group to start</h3>
+                <p>Track expenses, split bills, and settle debts easily.</p>
+            </div>
+
+            <div id="groupView" class="d-none h-100 d-flex flex-column">
+
+                <div class="top-bar">
+                    <div>
+                        <h4 class="mb-0 fw-bold" id="headerGroupName">Group Name</h4>
+                        <span class="text-muted text-xs" id="headerGroupMembers">...</span>
+                    </div>
+                    <div>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
+                            <i class="fa-solid fa-money-bill-transfer me-2"></i>Add Expense
+                        </button>
+                    </div>
+                </div>
+
+                <div class="content-area row g-4">
+
+                    <div class="col-md-7">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="text-uppercase text-muted fw-bold text-xs">Net Balances</h6>
+                            <button class="btn btn-sm btn-link text-decoration-none" onclick="loadBalances()">Refresh</button>
+                        </div>
+                        <div id="balancesList" class="row g-3">
+                            </div>
+                    </div>
+
+                    <div class="col-md-5">
+                        <h6 class="text-uppercase text-muted fw-bold text-xs mb-3">Recent Activity</h6>
+                        <div id="historyList" class="pb-5">
+                            </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="createUserModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title">Add New User</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="newUsername" class="form-control" placeholder="Enter Name (e.g. Alice)">
+            </div>
+            <div class="modal-footer">
+                <button onclick="createUser()" class="btn btn-primary w-100">Add User</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="createGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title">Create New Group</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label">Group Name</label>
+                <input type="text" id="newGroupName" class="form-control mb-3" placeholder="e.g. Goa Trip">
+                <label class="form-label">Select Members</label>
+                <div id="modalUserList" class="border rounded p-2" style="max-height: 150px; overflow-y: auto;"></div>
+            </div>
+            <div class="modal-footer">
+                <button onclick="createGroup()" class="btn btn-success w-100">Create Group</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addExpenseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title">Add Expense</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label small text-muted">Description</label>
+                        <input type="text" id="desc" class="form-control form-control-lg" placeholder="What was this for?">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-muted">Amount</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" id="amount" class="form-control" placeholder="0.00">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-muted">Who Paid?</label>
+                        <select id="payerSelect" class="form-select"></select>
+                    </div>
+
+                    <div class="col-md-12">
+                        <div class="card bg-light border-0 p-3 mt-2">
+                            <div class="d-flex justify-content-between mb-2">
+                                <label class="form-label small fw-bold">How to split?</label>
+                                <select id="splitType" class="form-select form-select-sm w-auto" onchange="renderSplitInputs()">
+                                    <option value="EQUAL">Equally</option>
+                                    <option value="EXACT">Exact Amounts</option>
+                                    <option value="PERCENT">Percentages</option>
+                                </select>
+                            </div>
+                            <div id="splitInputs" class="row g-2"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button onclick="addExpense()" class="btn btn-primary w-100">Save Expense</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // --- STATE ---
+    let users = [];
+    let currentGroup = null;
+    let bsModalExpense, bsModalGroup, bsModalUser;
+
+    // --- INIT ---
+    document.addEventListener('DOMContentLoaded', () => {
+        bsModalExpense = new bootstrap.Modal(document.getElementById('addExpenseModal'));
+        bsModalGroup = new bootstrap.Modal(document.getElementById('createGroupModal'));
+        bsModalUser = new bootstrap.Modal(document.getElementById('createUserModal'));
+        loadData();
+    });
+
+    // --- API & HELPERS ---
+    const getCookie = (name) => {
+        let v = null;
+        if (document.cookie && document.cookie !== '') {
+            document.cookie.split(';').forEach(c => {
+                if(c.trim().startsWith(name + '=')) v = decodeURIComponent(c.trim().substring(name.length + 1));
+            });
+        }
+        return v;
+    }
+    const headers = { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') };
+
+    // --- LOADING DATA ---
+    async function loadData() {
+        // Load Users
+        const uRes = await fetch('/api/users/');
+        users = await uRes.json();
+        renderUserLists();
+
+        // Load Groups
+        const gRes = await fetch('/api/groups/');
+        const groups = await gRes.json();
+        const gList = document.getElementById('groupsList');
+        gList.innerHTML = groups.map(g => `
+            <div class="group-item p-2 d-flex justify-content-between align-items-center ${currentGroup?.id === g.id ? 'active' : ''}" onclick='openGroup(${JSON.stringify(g)})'>
+                <div class="text-truncate" style="max-width: 140px;">
+                    <i class="fa-solid fa-users me-2 text-muted"></i>${g.name}
+                </div>
+                <button class="btn btn-link text-danger p-0 delete-btn" onclick="deleteGroup(${g.id}, event)" title="Delete Group">
+                    <i class="fa-solid fa-trash fa-xs"></i>
+                </button>
+            </div>
+        `).join('');
+    }
+
+    function renderUserLists() {
+        // Sidebar List
+        document.getElementById('usersList').innerHTML = users.map(u => `
+            <div class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 rounded hover-bg">
+                <span><i class="fa-solid fa-user me-2 text-muted fa-xs"></i>${u.username}</span>
+                <i class="fa-solid fa-trash text-danger fa-xs cursor-pointer" style="cursor:pointer" onclick="deleteUser(${u.id})"></i>
+            </div>
+        `).join('');
+
+        // Modal Checkbox List
+        document.getElementById('modalUserList').innerHTML = users.map(u => `
+            <div class="form-check">
+                <input class="form-check-input user-select" type="checkbox" value="${u.id}" id="mu${u.id}">
+                <label class="form-check-label" for="mu${u.id}">${u.username}</label>
+            </div>
+        `).join('');
+    }
+
+    // --- ACTIONS: USERS & GROUPS ---
+    async function createUser() {
+        const name = document.getElementById('newUsername').value;
+        if(!name) return;
+        await fetch('/api/users/', { method: 'POST', headers, body: JSON.stringify({username: name}) });
+        document.getElementById('newUsername').value = '';
+        bsModalUser.hide();
+        loadData();
+    }
+
+    async function deleteUser(id) {
+        if(!confirm("Delete this user?")) return;
+        await fetch(`/api/users/${id}/`, { method: 'DELETE', headers });
+        loadData();
+    }
+
+    async function createGroup() {
+        const name = document.getElementById('newGroupName').value;
+        const selected = Array.from(document.querySelectorAll('.user-select:checked')).map(c => parseInt(c.value));
+        if(!name || selected.length < 2) return alert("Name and 2+ members required.");
+
+        await fetch('/api/groups/', { method: 'POST', headers, body: JSON.stringify({ name, members: selected }) });
+        document.getElementById('newGroupName').value = '';
+        bsModalGroup.hide();
+        loadData();
+    }
+
+    async function deleteGroup(id, event) {
+        event.stopPropagation(); // Prevent opening the group when clicking delete
+        if(!confirm("Delete this group and all expenses?")) return;
+
+        await fetch(`/api/groups/${id}/`, { method: 'DELETE', headers });
+        if(currentGroup?.id === id) {
+            currentGroup = null;
+            document.getElementById('groupView').classList.add('d-none');
+            document.getElementById('emptyState').classList.remove('d-none');
+        }
+        loadData();
+    }
+
+    // --- ACTIONS: GROUP VIEW ---
+    function openGroup(group) {
+        currentGroup = group;
+        // UI Updates
+        document.getElementById('emptyState').classList.add('d-none');
+        document.getElementById('groupView').classList.remove('d-none');
+        document.getElementById('headerGroupName').innerText = group.name;
+
+        // Map member IDs to names
+        const memberNames = group.members.map(mid => users.find(u => u.id === mid)?.username).join(', ');
+        document.getElementById('headerGroupMembers').innerText = memberNames;
+
+        // Highlight active sidebar item
+        loadData();
+
+        // Load Details
+        loadBalances();
+        loadHistory();
+
+        // Setup Expense Modal Dropdown
+        const pSelect = document.getElementById('payerSelect');
+        pSelect.innerHTML = group.members.map(mid => {
+            const u = users.find(x => x.id === mid);
+            return `<option value="${u.id}">${u.username}</option>`;
+        }).join('');
+        renderSplitInputs();
+    }
+
+    // --- EXPENSES ---
+    function renderSplitInputs() {
+        if(!currentGroup) return;
+        const type = document.getElementById('splitType').value;
+        const container = document.getElementById('splitInputs');
+
+        container.innerHTML = currentGroup.members.map(mid => {
+            const u = users.find(x => x.id === mid);
+            if(!u) return '';
+
+            if (type === 'EQUAL') {
+                return `
+                <div class="col-6">
+                    <div class="form-check border rounded p-2 bg-white">
+                        <input class="form-check-input split-check" type="checkbox" value="${u.id}" checked>
+                        <label class="form-check-label text-truncate w-100">${u.username}</label>
+                    </div>
+                </div>`;
+            } else {
+                return `
+                <div class="col-6">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white text-truncate" style="width: 70px;">${u.username}</span>
+                        <input type="number" class="form-control ${type === 'EXACT' ? 'split-amount' : 'split-percent'}"
+                            data-uid="${u.id}" placeholder="${type === 'EXACT' ? '$' : '%'}">
+                    </div>
+                </div>`;
+            }
+        }).join('');
+    }
+
+    async function addExpense() {
+        const type = document.getElementById('splitType').value;
+        const amount = parseFloat(document.getElementById('amount').value);
+        const payerId = document.getElementById('payerSelect').value;
+
+        if(!amount || !payerId) return alert("Please fill details");
+
+        let splits = [];
+        if (type === 'EQUAL') {
+            document.querySelectorAll('.split-check:checked').forEach(cb => splits.push({ "user_id": parseInt(cb.value) }));
+        } else if (type === 'EXACT') {
+            document.querySelectorAll('.split-amount').forEach(i => { if(i.value > 0) splits.push({ "user_id": parseInt(i.dataset.uid), "amount": parseFloat(i.value) })});
+        } else {
+            document.querySelectorAll('.split-percent').forEach(i => { if(i.value > 0) splits.push({ "user_id": parseInt(i.dataset.uid), "percent": parseFloat(i.value) })});
+        }
+
+        const res = await fetch(`/api/groups/${currentGroup.id}/add_expense/`, {
+            method: 'POST', headers,
+            body: JSON.stringify({ description: document.getElementById('desc').value, amount, split_type: type, splits, payer_id: parseInt(payerId) })
+        });
+
+        if(res.ok) {
+            bsModalExpense.hide();
+            // Clear Form
+            document.getElementById('desc').value = '';
+            document.getElementById('amount').value = '';
+            loadBalances();
+            loadHistory();
+        } else {
+            alert("Error adding expense");
+        }
+    }
+
+    // --- BALANCES & HISTORY ---
+    async function loadBalances() {
+        const res = await fetch(`/api/groups/${currentGroup.id}/balances/`);
+        const data = await res.json();
+        const div = document.getElementById('balancesList');
+
+        if(data.length === 0) {
+            div.innerHTML = `<div class="col-12 text-center text-muted py-4"><i class="fa-solid fa-check-circle text-success mb-2"></i><br>All settled up!</div>`;
+            return;
+        }
+
+        div.innerHTML = data.map(t => {
+            const f = users.find(u => u.id === t.from_user)?.username;
+            const to = users.find(u => u.id === t.to_user)?.username;
+            return `
+            <div class="col-12 col-xl-6">
+                <div class="card balance-card p-3 h-100">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold text-dark">${f}</div>
+                            <small class="text-muted">owes ${to}</small>
+                        </div>
+                        <div class="text-end">
+                            <div class="text-danger fw-bold">$${t.amount}</div>
+                            <button class="btn btn-outline-success btn-sm py-0 mt-1" style="font-size:0.7rem" onclick="settleUp(${t.from_user}, ${t.to_user}, ${t.amount})">Settle</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    async function loadHistory() {
+        const res = await fetch(`/api/groups/${currentGroup.id}/history/`);
+        const data = await res.json();
+        const div = document.getElementById('historyList');
+
+        div.innerHTML = data.map(e => `
+            <div class="history-item p-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-bold">${e.description}</div>
+                    <small class="text-muted"><i class="fa-solid fa-user-tag me-1"></i>${e.payer_name} paid</small>
+                </div>
+                <div class="text-end">
+                    <div class="fw-bold">$${e.amount}</div>
+                    <small class="text-muted text-xs">${new Date(e.created_at).toLocaleDateString()}</small>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function settleUp(from, to, amt) {
+        if(!confirm(`Confirm payment of $${amt}?`)) return;
+        await fetch(`/api/groups/${currentGroup.id}/settle_up/`, {
+            method: 'POST', headers, body: JSON.stringify({ from_user_id: from, to_user_id: to, amount: amt })
+        });
+        loadBalances();
+        loadHistory();
+    }
+</script>
+</body>
+</html>
